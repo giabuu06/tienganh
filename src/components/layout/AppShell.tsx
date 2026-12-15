@@ -52,7 +52,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <div>
             <h1 className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
-              VocabPulse
+              StudyPlus
             </h1>
             <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               AI + SRS Khoa Học
@@ -137,7 +137,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-cyan-500 text-white">
               <Activity className="h-4 w-4" />
             </div>
-            <span className="font-extrabold tracking-tight">VocabPulse</span>
+            <span className="font-extrabold tracking-tight">StudyPlus</span>
           </div>
 
           <div className="hidden text-sm font-semibold text-slate-500 md:block dark:text-slate-400">

@@ -175,7 +175,7 @@ export function DashboardView() {
                   Sẵn sàng trải nghiệm ngay
                 </div>
                 <h2 className="text-2xl font-extrabold tracking-tight md:text-3xl">
-                  Chào mừng đến với VocabPulse!
+                  Chào mừng đến với StudyPlus!
                 </h2>
                 <p className="text-sm leading-relaxed text-indigo-100 md:text-base">
                   Bạn chưa có từ vựng nào trong kho. Nạp ngay bộ{' '}

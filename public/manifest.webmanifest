@@ -1,6 +1,6 @@
 {
-  "name": "VocabPulse — Học Từ Vựng AI & SRS Khoa Học",
-  "short_name": "VocabPulse",
+  "name": "StudyPlus — Học Từ Vựng AI & SRS Khoa Học",
+  "short_name": "StudyPlus",
   "description": "Ứng dụng học từ vựng AI tự động, Spaced Repetition thông minh có Sleep-aware, Thanh máu trí nhớ và 5 chế độ luyện tập.",
   "start_url": "./",
   "display": "standalone",

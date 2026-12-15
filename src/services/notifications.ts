@@ -44,7 +44,7 @@ export async function sendLocalReminderNotification(title: string, body: string)
           body,
           icon: iconUrl,
           badge: iconUrl,
-          tag: 'vocabpulse-srs-reminder',
+          tag: 'studyplus-srs-reminder',
           data: { url: `${base}?action=rescue` },
         });
         return true;

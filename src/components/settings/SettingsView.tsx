@@ -81,7 +81,7 @@ export function SettingsView() {
       },
     });
     await sendLocalReminderNotification(
-      'VocabPulse đã bật nhắc ôn!',
+      'StudyPlus đã bật nhắc ôn!',
       'Hệ thống sẽ nhắc bạn đúng giờ vàng và tôn trọng giờ ngủ Sleep-aware.'
     );
   };
@@ -92,7 +92,7 @@ export function SettingsView() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `vocabpulse-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `studyplus-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -111,7 +111,7 @@ export function SettingsView() {
     } catch {
       pushToast({
         title: 'Tệp sao lưu không hợp lệ',
-        message: 'Hãy chọn tệp JSON xuất từ VocabPulse.',
+        message: 'Hãy chọn tệp JSON xuất từ StudyPlus.',
         icon: '⚠️',
       });
     }

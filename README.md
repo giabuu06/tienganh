@@ -1,4 +1,4 @@
-# VocabPulse — Học Từ Vựng AI & SRS Khoa Học (PWA)
+# StudyPlus — Học Từ Vựng AI & SRS Khoa Học (PWA)
 
 Ứng dụng học từ vựng tiếng Anh thông minh dành cho người Việt với quy trình nhập liệu không ma sát (Zero-Friction Input), thuật toán lặp lại ngắt quãng 3 lớp (Short-term + FSRS + Sleep-aware), Thanh "Máu trí nhớ" thời gian thực và 5 chế độ luyện tập theo cấp độ.
 

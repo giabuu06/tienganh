@@ -1,4 +1,4 @@
-name: Deploy VocabPulse to GitHub Pages
+name: Deploy StudyPlus to GitHub Pages
 
 on:
   push:

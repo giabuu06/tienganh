@@ -4,11 +4,11 @@ self.addEventListener('push', (event) => {
   try {
     payload = event.data ? event.data.json() : {};
   } catch {
-    payload = { notification: { title: 'VocabPulse', body: 'Đến giờ ôn từ vựng rồi!' } };
+    payload = { notification: { title: 'StudyPlus', body: 'Đến giờ ôn từ vựng rồi!' } };
   }
 
   const notif = payload.notification || {};
-  const title = notif.title || 'VocabPulse — Nhắc ôn từ vựng';
+  const title = notif.title || 'StudyPlus — Nhắc ôn từ vựng';
   const body = notif.body || 'Có từ vựng đang giảm máu trí nhớ, vào cứu ngay!';
 
   event.waitUntil(
@@ -17,7 +17,7 @@ self.addEventListener('push', (event) => {
       icon: './icons/icon-192.svg',
       badge: './icons/icon-192.svg',
       data: { url: './?action=rescue' },
-      tag: 'vocabpulse-srs-reminder',
+      tag: 'studyplus-srs-reminder',
     })
   );
 });

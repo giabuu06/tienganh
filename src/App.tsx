@@ -39,7 +39,7 @@ function AppContent() {
   if (!ready) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-bold text-slate-500 dark:bg-[#090d16]">
-        Đang khởi tạo VocabPulse...
+        Đang khởi tạo StudyPlus...
       </div>
     );
   }
