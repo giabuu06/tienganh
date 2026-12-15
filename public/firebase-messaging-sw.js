@@ -14,9 +14,9 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
-      icon: '/icons/icon-192.svg',
-      badge: '/icons/icon-192.svg',
-      data: { url: '/?action=rescue' },
+      icon: './icons/icon-192.svg',
+      badge: './icons/icon-192.svg',
+      data: { url: './?action=rescue' },
       tag: 'vocabpulse-srs-reminder',
     })
   );
@@ -30,7 +30,7 @@ self.addEventListener('notificationclick', (event) => {
         return clients[0].focus();
       }
       if (self.clients.openWindow) {
-        return self.clients.openWindow('/?action=rescue');
+        return self.clients.openWindow('./?action=rescue');
       }
     })
   );

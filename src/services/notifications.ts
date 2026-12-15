@@ -16,7 +16,9 @@ export async function registerFcmPushToken(): Promise<string | null> {
   if (!messaging || !vapidKey) return null;
 
   try {
-    const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+    const registration = await navigator.serviceWorker.register(
+      `${import.meta.env.BASE_URL}firebase-messaging-sw.js`
+    );
     const token = await getToken(messaging, {
       vapidKey,
       serviceWorkerRegistration: registration,
@@ -31,21 +33,24 @@ export async function sendLocalReminderNotification(title: string, body: string)
   if (typeof window === 'undefined' || !('Notification' in window)) return false;
   if (Notification.permission !== 'granted') return false;
 
+  const base = import.meta.env.BASE_URL;
+  const iconUrl = `${base}icons/icon-192.svg`;
+
   try {
     if ('serviceWorker' in navigator) {
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg) {
         await reg.showNotification(title, {
           body,
-          icon: '/icons/icon-192.svg',
-          badge: '/icons/icon-192.svg',
+          icon: iconUrl,
+          badge: iconUrl,
           tag: 'vocabpulse-srs-reminder',
-          data: { url: '/?action=rescue' },
+          data: { url: `${base}?action=rescue` },
         });
         return true;
       }
     }
-    new Notification(title, { body, icon: '/icons/icon-192.svg' });
+    new Notification(title, { body, icon: iconUrl });
     return true;
   } catch {
     return false;
