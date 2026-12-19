@@ -5,6 +5,23 @@ import { synthesizeSpeechGemini } from './gemini';
 let cachedVoices: SpeechSynthesisVoice[] = [];
 let audioCtx: AudioContext | null = null;
 let currentHtmlAudio: HTMLAudioElement | null = null;
+let currentSpeakingText: string | null = null;
+let speechSeq = 0;
+const speakingListeners = new Set<(text: string | null) => void>();
+
+function setSpeakingText(text: string | null): void {
+  if (currentSpeakingText === text) return;
+  currentSpeakingText = text;
+  speakingListeners.forEach((listener) => listener(text));
+}
+
+export function subscribeSpeakingText(listener: (text: string | null) => void): () => void {
+  speakingListeners.add(listener);
+  listener(currentSpeakingText);
+  return () => {
+    speakingListeners.delete(listener);
+  };
+}
 
 function refreshVoices(): SpeechSynthesisVoice[] {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
@@ -20,6 +37,7 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
 }
 
 export function stopAllSpeech(): void {
+  speechSeq += 1;
   if (currentHtmlAudio) {
     currentHtmlAudio.pause();
     currentHtmlAudio = null;
@@ -27,6 +45,7 @@ export function stopAllSpeech(): void {
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }
+  setSpeakingText(null);
 }
 
 export function speakEnglish(
@@ -39,10 +58,17 @@ export function speakEnglish(
       return;
     }
 
+    const mySeq = ++speechSeq;
+    if (currentHtmlAudio) {
+      currentHtmlAudio.pause();
+      currentHtmlAudio = null;
+    }
+
     const synth = window.speechSynthesis;
     synth.cancel();
 
-    const utter = new SpeechSynthesisUtterance(text);
+    const trimmed = text.trim();
+    const utter = new SpeechSynthesisUtterance(trimmed);
     const targetLang = options.lang ?? options.accent ?? 'en-US';
     utter.lang = targetLang;
     utter.rate = options.rate ?? 1.0;
@@ -54,30 +80,53 @@ export function speakEnglish(
       null;
     if (preferred) utter.voice = preferred;
 
-    utter.onend = () => resolve();
-    utter.onerror = () => resolve();
+    setSpeakingText(trimmed);
+    const finish = () => {
+      if (speechSeq === mySeq) {
+        setSpeakingText(null);
+      }
+      resolve();
+    };
+    utter.onend = finish;
+    utter.onerror = finish;
     synth.speak(utter);
   });
 }
 
-function playBase64Audio(dataBase64: string, mimeType: string, rate: number): Promise<void> {
+function playBase64Audio(
+  dataBase64: string,
+  mimeType: string,
+  rate: number,
+  speakingLabel: string
+): Promise<void> {
   return new Promise((resolve, reject) => {
+    const mySeq = ++speechSeq;
     if (currentHtmlAudio) {
       currentHtmlAudio.pause();
       currentHtmlAudio = null;
     }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
     const audio = new Audio(`data:${mimeType};base64,${dataBase64}`);
     audio.playbackRate = rate;
     currentHtmlAudio = audio;
+    setSpeakingText(speakingLabel);
     audio.onended = () => {
       if (currentHtmlAudio === audio) currentHtmlAudio = null;
+      if (speechSeq === mySeq) setSpeakingText(null);
       resolve();
     };
     audio.onerror = () => {
       if (currentHtmlAudio === audio) currentHtmlAudio = null;
+      if (speechSeq === mySeq) setSpeakingText(null);
       reject(new Error('Audio playback failed'));
     };
-    audio.play().catch(reject);
+    audio.play().catch((err) => {
+      if (currentHtmlAudio === audio) currentHtmlAudio = null;
+      if (speechSeq === mySeq) setSpeakingText(null);
+      reject(err);
+    });
   });
 }
 
@@ -108,7 +157,7 @@ export async function speakSmart(
     try {
       const cached = await getCachedAudio(cacheKey);
       if (cached) {
-        await playBase64Audio(cached.dataBase64, cached.mimeType, rate);
+        await playBase64Audio(cached.dataBase64, cached.mimeType, rate, trimmed);
         return;
       }
 
@@ -125,7 +174,7 @@ export async function speakSmart(
             mimeType: synthesized.mimeType,
             createdAt: Date.now(),
           });
-          await playBase64Audio(synthesized.dataBase64, synthesized.mimeType, rate);
+          await playBase64Audio(synthesized.dataBase64, synthesized.mimeType, rate, trimmed);
           return;
         }
       }

@@ -9,6 +9,7 @@ import { DictationGame } from '../games/DictationGame';
 import { SentenceProductionGame } from '../games/SentenceProductionGame';
 import { AIStoryModal } from '../games/AIStoryModal';
 import { SessionSummary } from './SessionSummary';
+import { ConfettiBurst } from '../common/ConfettiBurst';
 
 interface SessionRunnerProps {
   session: ActiveSessionConfig;
@@ -25,6 +26,16 @@ export function SessionRunner({ session, onClose }: SessionRunnerProps) {
   const [totalXp, setTotalXp] = useState(0);
   const [storyBonusXp, setStoryBonusXp] = useState(0);
   const [outcomes, setOutcomes] = useState<SessionCardOutcome[]>([]);
+  const [xpPop, setXpPop] = useState<{ id: number; xp: number; combo: number; isWrong: boolean } | null>(null);
+  const [comboConfettiKey, setComboConfettiKey] = useState(0);
+
+  const showXpPopup = (xp: number, nextCombo: number, isWrong: boolean) => {
+    const id = Date.now() + Math.random();
+    setXpPop({ id, xp, combo: nextCombo, isWrong });
+    setTimeout(() => {
+      setXpPop((prev) => (prev?.id === id ? null : prev));
+    }, 1150);
+  };
 
   const reviewedCardsUnique = useMemo(() => {
     const map = new Map<string, VocabCard>();
@@ -59,10 +70,14 @@ export function SessionRunner({ session, onClose }: SessionRunnerProps) {
     if (nextCombo > 0 && nextCombo % 3 === 0) {
       triggerSfx('combo');
     }
+    if (nextCombo > 0 && nextCombo % 5 === 0) {
+      setComboConfettiKey(Date.now());
+    }
 
     const res = await recordReview(card.id, rating, nextCombo);
     const xpEarned = res?.xpEarned ?? 0;
     setTotalXp((x) => x + xpEarned);
+    showXpPopup(xpEarned, nextCombo, rating === 1);
 
     setOutcomes((prev) => [
       ...prev,
@@ -116,6 +131,10 @@ export function SessionRunner({ session, onClose }: SessionRunnerProps) {
     setBestCombo(localBest);
     setTotalXp((x) => x + earnedBatchXp);
     setOutcomes((prev) => [...prev, ...batchOutcomes]);
+    if (localCombo > 0 && localCombo % 5 === 0) {
+      setComboConfettiKey(Date.now());
+    }
+    showXpPopup(earnedBatchXp, localCombo, false);
     advanceOrFinish();
   };
 
@@ -123,13 +142,24 @@ export function SessionRunner({ session, onClose }: SessionRunnerProps) {
     ((stage === 'playing' ? index : session.items.length) / Math.max(1, session.items.length)) * 100
   );
 
+  const comboGlowCls =
+    combo >= 10
+      ? 'border-rose-400 bg-gradient-to-r from-orange-500 to-rose-500 text-white shadow-lg shadow-rose-500/40 animate-pop'
+      : combo >= 5
+      ? 'border-amber-400 bg-gradient-to-r from-amber-400 to-orange-500 text-white shadow-md shadow-amber-500/35 animate-pop'
+      : combo >= 3
+      ? 'border-orange-300 bg-orange-100 text-orange-800 shadow-sm shadow-orange-400/30 dark:border-orange-700 dark:bg-orange-950/80 dark:text-orange-200'
+      : 'border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-900 dark:bg-orange-950/60 dark:text-orange-300';
+
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-5 dark:bg-[#090d16]">
+    <div className="vp-ambient-bg min-h-screen px-4 py-5">
+      <ConfettiBurst triggerKey={comboConfettiKey} intensity="normal" />
+
       {/* Session Top Bar */}
       <div className="mx-auto mb-6 flex max-w-3xl items-center gap-4">
         <button
           onClick={onClose}
-          className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900"
+          className="vp-glass rounded-xl border border-slate-200/80 p-2 text-slate-500 transition hover:bg-slate-100 active:scale-95 dark:border-slate-800"
           title="Thoát phiên ôn"
         >
           <X className="h-5 w-5" />
@@ -142,25 +172,46 @@ export function SessionRunner({ session, onClose }: SessionRunnerProps) {
               {Math.min(index + 1, session.items.length)}/{session.items.length}
             </span>
           </div>
-          <div className="h-2.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+          <div className="h-2.5 overflow-hidden rounded-full bg-slate-200/90 dark:bg-slate-800">
             <div
-              className={`h-full rounded-full transition-all duration-300 ${
-                session.isRescue ? 'bg-rose-500' : 'bg-indigo-600'
+              className={`animate-shimmer h-full rounded-full transition-all duration-300 ${
+                session.isRescue
+                  ? 'bg-gradient-to-r from-rose-500 to-orange-500'
+                  : 'bg-gradient-to-r from-indigo-600 to-cyan-500'
               }`}
               style={{ width: `${Math.max(5, progressPct)}%` }}
             />
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-extrabold text-orange-700 dark:border-orange-900 dark:bg-orange-950/60 dark:text-orange-300">
-          <Flame className="h-4 w-4 fill-orange-500 text-orange-500" />
-          <span>{combo}x</span>
+        <div className="relative">
+          <div
+            className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold transition-all duration-300 ${comboGlowCls}`}
+          >
+            <Flame className={`h-4 w-4 ${combo >= 5 ? 'fill-white text-white' : 'fill-orange-500 text-orange-500'}`} />
+            <span>{combo}x</span>
+          </div>
+
+          {xpPop && (
+            <div
+              key={xpPop.id}
+              className={`animate-float-xp pointer-events-none fixed left-1/2 top-20 z-50 rounded-full px-3.5 py-1 text-sm font-extrabold shadow-lg ${
+                xpPop.isWrong
+                  ? 'bg-rose-600 text-white'
+                  : xpPop.combo >= 5
+                  ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white'
+                  : 'bg-emerald-600 text-white'
+              }`}
+            >
+              {xpPop.isWrong ? 'Cố lên! Học lại Hộp 1' : `+${xpPop.xp} XP${xpPop.combo >= 3 ? ` · ${xpPop.combo}x 🔥` : ''}`}
+            </div>
+          )}
         </div>
       </div>
 
       {/* Stage Content */}
       {stage === 'playing' && currentItem && (
-        <div>
+        <div key={currentItem.id} className="animate-card-in">
           {currentItem.kind === 'speed_match' ? (
             <SpeedMatchGame
               primaryCards={currentItem.cards}
@@ -192,7 +243,7 @@ export function SessionRunner({ session, onClose }: SessionRunnerProps) {
       )}
 
       {stage === 'story_prompt' && (
-        <div className="mx-auto max-w-lg rounded-3xl border border-indigo-200 bg-white p-7 text-center shadow-xl dark:border-indigo-900 dark:bg-slate-900">
+        <div className="animate-card-in mx-auto max-w-lg rounded-3xl border border-indigo-200 bg-white p-7 text-center shadow-xl dark:border-indigo-900 dark:bg-slate-900">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300">
             <BookOpen className="h-7 w-7" />
           </div>

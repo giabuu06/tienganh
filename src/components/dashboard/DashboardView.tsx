@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -10,22 +10,31 @@ import {
   Headphones,
   HeartPulse,
   KeyRound,
+  Lightbulb,
+  Play,
   Plus,
   Sparkles,
   Target,
+  X,
   Zap,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { buildSmartMixedSession } from '../../engine/interleaving';
 import { MASTERY_META } from '../../engine/mastery';
-import { BADGE_CATALOG } from '../../engine/gamification';
-import type { MasteryLevel } from '../../types/vocab';
+import { BADGE_CATALOG, getLocalDateString } from '../../engine/gamification';
+import { isInSleepWindow } from '../../engine/srs';
+import type { MasteryLevel, VocabCard } from '../../types/vocab';
 import { MemoryBar } from '../common/MemoryBar';
 import { LevelBadge } from '../common/LevelBadge';
+import { AudioButton } from '../common/AudioButton';
+import { ConfettiBurst } from '../common/ConfettiBurst';
+import { CountUp } from '../common/CountUp';
+import { StudyMascot, type MascotMood } from '../common/StudyMascot';
 import { AnalyticsPanel } from './AnalyticsPanel';
 
 export function DashboardView() {
   const {
+    nowMs,
     decks,
     cards,
     dueCards,
@@ -41,6 +50,8 @@ export function DashboardView() {
   } = useApp();
 
   const [subTab, setSubTab] = useState<'overview' | 'analytics'>('overview');
+  const [previewCard, setPreviewCard] = useState<VocabCard | null>(null);
+  const [goalConfettiKey, setGoalConfettiKey] = useState(0);
 
   const hasGeminiKey = Boolean(
     settings.geminiApiKey.trim() || import.meta.env.VITE_GEMINI_API_KEY
@@ -49,6 +60,38 @@ export function DashboardView() {
   const dailyGoal = Math.max(1, settings.dailyGoal || 20);
   const dailyPct = Math.min(100, Math.round((todayReviewCount / dailyGoal) * 100));
   const leechCount = cards.filter((c) => c.srs.lapses >= 3).length;
+  const isSleeping = settings.sleep.enabled && isInSleepWindow(nowMs, settings.sleep);
+
+  const mascotMood: MascotMood = isSleeping
+    ? 'sleepy'
+    : dailyPct >= 100
+    ? 'celebrate'
+    : criticalCards.length > 0
+    ? 'urgent'
+    : 'happy';
+
+  const mascotMessage = isSleeping
+    ? 'Đang trong khung giờ ngủ Sleep-aware — thanh máu trí nhớ đã được đóng băng an toàn.'
+    : dailyPct >= 100
+    ? 'Tuyệt vời! Bạn đã hoàn thành 100% mục tiêu hôm nay. Giữ vững phong độ nhé!'
+    : criticalCards.length > 0
+    ? `Có ${criticalCards.length} từ đang sắp quên (<30% máu). Bấm vào từng từ để xem nhanh hoặc giải cứu ngay!`
+    : dueCards.length > 0
+    ? `Bạn có ${dueCards.length} từ đến hạn ôn. Một phiên 3 phút sẽ giúp trí nhớ bền vững hơn!`
+    : 'Kho từ đang khỏe mạnh! Nạp thêm từ mới hoặc nghe thụ động để duy trì phản xạ.';
+
+  useEffect(() => {
+    if (dailyPct < 100) return;
+    const todayKey = `studyplus-goal-confetti-${getLocalDateString(new Date(nowMs))}`;
+    try {
+      if (!sessionStorage.getItem(todayKey)) {
+        sessionStorage.setItem(todayKey, '1');
+        setGoalConfettiKey(Date.now());
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [dailyPct, nowMs]);
 
   const startSmartDueSession = () => {
     const pool = dueCards.length > 0 ? dueCards : cards.slice(0, 8);
@@ -77,11 +120,15 @@ export function DashboardView() {
   }));
 
   const unlockedCount = Object.keys(profile.unlockedBadges).length;
+  const accuracyPct =
+    profile.totalReviews > 0 ? Math.round((profile.totalCorrect / profile.totalReviews) * 100) : 0;
 
   return (
     <div className="space-y-6">
+      <ConfettiBurst triggerKey={goalConfettiKey} intensity="celebration" />
+
       {/* Top Bar: Sub-tabs + Daily Goal Ring + Hands-free */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="animate-fade-up flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex rounded-2xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
           <button
             onClick={() => setSubTab('overview')}
@@ -163,12 +210,50 @@ export function DashboardView() {
       </div>
 
       {subTab === 'analytics' ? (
-        <AnalyticsPanel />
+        <div className="animate-fade-up">
+          <AnalyticsPanel />
+        </div>
       ) : (
         <>
+          {/* Living Mascot Greeting Strip */}
+          {cards.length > 0 && (
+            <div className="animate-fade-up stagger-1 vp-glass flex items-center gap-4 rounded-3xl border border-slate-200/80 px-5 py-3.5 shadow-sm dark:border-slate-800/80">
+              <StudyMascot mood={mascotMood} size={56} />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    Pulse Buddy
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                      isSleeping
+                        ? 'bg-violet-100 text-violet-700 dark:bg-violet-950/70 dark:text-violet-300'
+                        : dailyPct >= 100
+                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'
+                        : criticalCards.length > 0
+                        ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'
+                        : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300'
+                    }`}
+                  >
+                    {isSleeping
+                      ? 'Sleep-aware'
+                      : dailyPct >= 100
+                      ? 'Goal 100%'
+                      : criticalCards.length > 0
+                      ? 'Cần cứu từ'
+                      : 'Sẵn sàng'}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  {mascotMessage}
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Onboarding Banner if empty */}
           {cards.length === 0 && (
-            <div className="relative overflow-hidden rounded-3xl border border-indigo-200 bg-gradient-to-br from-indigo-600 via-indigo-700 to-cyan-600 p-6 text-white shadow-xl md:p-8 dark:border-indigo-800">
+            <div className="animate-fade-up stagger-1 relative overflow-hidden rounded-3xl border border-indigo-200 bg-gradient-to-br from-indigo-600 via-indigo-700 to-cyan-600 p-6 text-white shadow-xl md:p-8 dark:border-indigo-800">
               <div className="relative z-10 max-w-2xl space-y-4">
                 <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold backdrop-blur">
                   <Sparkles className="h-3.5 w-3.5" />
@@ -224,7 +309,7 @@ export function DashboardView() {
 
           {/* Hero Action Cards: Rescue (<30%) + Smart Mixed Session */}
           {cards.length > 0 && (
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="animate-fade-up stagger-2 grid gap-4 md:grid-cols-2">
               <div
                 className={`flex flex-col justify-between rounded-3xl border p-6 shadow-sm transition ${
                   criticalCards.length > 0
@@ -263,15 +348,18 @@ export function DashboardView() {
                   {criticalCards.length > 0 && (
                     <div className="mt-4 space-y-2">
                       {criticalCards.slice(0, 3).map((c) => (
-                        <div
+                        <button
                           key={c.id}
-                          className="flex items-center justify-between gap-3 rounded-xl bg-white/80 px-3 py-2 text-xs dark:bg-slate-900/80"
+                          type="button"
+                          onClick={() => setPreviewCard(c)}
+                          className="flex w-full items-center justify-between gap-3 rounded-xl border border-transparent bg-white/85 px-3 py-2 text-left text-xs transition hover:border-rose-300 hover:bg-white hover:shadow-xs active:scale-[0.99] dark:bg-slate-900/80 dark:hover:border-rose-700"
+                          title="Bấm để xem nhanh nghĩa, nghe phát âm & mẹo nhớ"
                         >
                           <span className="font-bold text-slate-800 dark:text-slate-100">
                             {c.word}
                           </span>
                           <MemoryBar health={getCardHealth(c)} compact />
-                        </div>
+                        </button>
                       ))}
                     </div>
                   )}
@@ -330,51 +418,53 @@ export function DashboardView() {
           )}
 
           {/* Metrics Row */}
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="animate-fade-up stagger-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+            <div className="vp-glass rounded-2xl border border-slate-200/80 p-4 transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800/80">
               <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 <BookMarked className="h-4 w-4 text-indigo-500" />
                 Tổng kho từ
               </div>
-              <p className="mt-2 text-2xl font-extrabold">{cards.length}</p>
+              <p className="mt-2 text-2xl font-extrabold">
+                <CountUp value={cards.length} />
+              </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {decks.length} bộ từ (Decks)
               </p>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+            <div className="vp-glass rounded-2xl border border-slate-200/80 p-4 transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800/80">
               <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 <Brain className="h-4 w-4 text-emerald-500" />
                 Độ chính xác
               </div>
               <p className="mt-2 text-2xl font-extrabold">
-                {profile.totalReviews > 0
-                  ? `${Math.round((profile.totalCorrect / profile.totalReviews) * 100)}%`
-                  : '—'}
+                {profile.totalReviews > 0 ? <CountUp value={accuracyPct} suffix="%" /> : '—'}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {profile.totalReviews} lượt ôn tập
               </p>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+            <div className="vp-glass rounded-2xl border border-slate-200/80 p-4 transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800/80">
               <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 <Zap className="h-4 w-4 text-amber-500" />
                 Combo kỷ lục
               </div>
-              <p className="mt-2 text-2xl font-extrabold">{profile.bestCombo}x</p>
+              <p className="mt-2 text-2xl font-extrabold">
+                <CountUp value={profile.bestCombo} suffix="x" />
+              </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Khiên Streak: {profile.streakFreezes}
               </p>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+            <div className="vp-glass rounded-2xl border border-slate-200/80 p-4 transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800/80">
               <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 <Award className="h-4 w-4 text-purple-500" />
                 Huy hiệu &amp; Rương
               </div>
               <p className="mt-2 text-2xl font-extrabold">
-                {unlockedCount}/{BADGE_CATALOG.length}
+                <CountUp value={unlockedCount} />/{BADGE_CATALOG.length}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Đã mở {profile.chestsOpened} rương
@@ -383,7 +473,7 @@ export function DashboardView() {
           </div>
 
           {/* Mastery Level Distribution Lv 1 -> Lv 5 (Fixed compact layout) */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-5 md:p-6 dark:border-slate-800 dark:bg-slate-900">
+          <div className="animate-fade-up stagger-4 vp-glass rounded-3xl border border-slate-200/80 p-5 md:p-6 dark:border-slate-800/80">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -440,7 +530,7 @@ export function DashboardView() {
 
           {/* Decks Overview */}
           {decks.length > 0 && (
-            <div className="space-y-3">
+            <div className="animate-fade-up stagger-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
                   Các bộ từ (Decks) của bạn
@@ -515,6 +605,122 @@ export function DashboardView() {
             </div>
           )}
         </>
+      )}
+
+      {/* Quick-Preview Modal for Critical (<30%) Words */}
+      {previewCard && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          onClick={() => setPreviewCard(null)}
+        >
+          <div
+            className="animate-card-in w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <LevelBadge level={previewCard.masteryLevel} compact />
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  {previewCard.pos}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewCard(null)}
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white"
+                aria-label="Đóng xem nhanh"
+              >
+                <X className="h-4.5 w-4.5" />
+              </button>
+            </div>
+
+            <div className="mt-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                    {previewCard.word}
+                  </h3>
+                  <p className="mt-0.5 font-mono text-xs text-slate-500">
+                    {previewCard.ipaUS}
+                    {previewCard.ipaUK && previewCard.ipaUK !== previewCard.ipaUS
+                      ? ` · ${previewCard.ipaUK}`
+                      : ''}
+                  </p>
+                </div>
+                <AudioButton text={previewCard.word} label="Nghe" size="sm" />
+              </div>
+
+              <div className="mt-3">
+                <MemoryBar health={getCardHealth(previewCard)} />
+              </div>
+
+              <div className="mt-4 rounded-2xl bg-indigo-50/70 p-3.5 dark:bg-indigo-950/40">
+                <p className="text-sm font-extrabold text-indigo-800 dark:text-indigo-200">
+                  {previewCard.meaningVi}
+                </p>
+                {previewCard.definitionEn && (
+                  <p className="mt-0.5 text-xs italic text-slate-600 dark:text-slate-400">
+                    {previewCard.definitionEn}
+                  </p>
+                )}
+              </div>
+
+              {previewCard.exampleEn && (
+                <div className="mt-3 rounded-2xl bg-slate-50 p-3.5 text-xs dark:bg-slate-950">
+                  <p className="font-semibold text-slate-800 dark:text-slate-100">
+                    “{previewCard.exampleEn}”
+                  </p>
+                  {previewCard.exampleVi && (
+                    <p className="mt-1 text-slate-500 dark:text-slate-400">
+                      {previewCard.exampleVi}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {(previewCard.mnemonic.roots || previewCard.mnemonic.story) && (
+                <div className="mt-3 rounded-2xl border border-amber-200/80 bg-amber-50/70 p-3.5 text-xs text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+                  <p className="flex items-center gap-1.5 font-bold">
+                    <Lightbulb className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                    Mẹo ghi nhớ nhanh
+                  </p>
+                  {previewCard.mnemonic.roots && (
+                    <p className="mt-1 opacity-90">{previewCard.mnemonic.roots}</p>
+                  )}
+                  {previewCard.mnemonic.story && (
+                    <p className="mt-1 leading-relaxed">{previewCard.mnemonic.story}</p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="mt-5 flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPreviewCard(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                Đóng
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = previewCard;
+                  setPreviewCard(null);
+                  startSession({
+                    title: `Ôn riêng: ${target.word}`,
+                    items: buildSmartMixedSession([target], cards),
+                    isRescue: true,
+                  });
+                }}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-rose-500/25 transition hover:bg-rose-700 active:scale-[0.98]"
+              >
+                <Play className="h-3.5 w-3.5" />
+                Ôn riêng từ này ngay
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

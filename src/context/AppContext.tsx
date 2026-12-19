@@ -44,7 +44,7 @@ import {
 } from '../services/storage';
 import { checkAndNotifyDueCards } from '../services/notifications';
 import { buildSeedData } from '../data/seedData';
-import { playSfx, speakSmart } from '../services/audio';
+import { playSfx, speakSmart, subscribeSpeakingText } from '../services/audio';
 
 export type ActiveTab = 'dashboard' | 'input' | 'practice' | 'library' | 'settings';
 
@@ -108,6 +108,7 @@ interface AppContextValue {
   signInGoogle: () => Promise<void>;
   signOutGoogle: () => Promise<void>;
   speak: (text: string, overrideAccent?: 'en-US' | 'en-GB') => void;
+  speakingText: string | null;
   triggerSfx: (kind: 'correct' | 'wrong' | 'combo' | 'flip' | 'chest') => void;
 }
 
@@ -127,6 +128,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [handsFreeOpen, setHandsFreeOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [speakingText, setSpeakingText] = useState<string | null>(null);
 
   const deepLinkHandledRef = useRef(false);
   const firebaseBundle = useMemo(() => getFirebaseBundle(), []);
@@ -168,6 +170,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       root.classList.remove('dark');
     }
   }, [settings.theme]);
+
+  // Apply Reduced Motion preference class to <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('reduced-motion', Boolean(settings.reducedMotion));
+  }, [settings.reducedMotion]);
+
+  // Subscribe to currently speaking audio text for live Equalizer UI
+  useEffect(() => {
+    return subscribeSpeakingText(setSpeakingText);
+  }, []);
 
   // Real-time 60s ticker for Memory Decay Bar & notification reminders
   useEffect(() => {
@@ -515,6 +527,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const next: AppSettings = {
         ...prev,
         ...partial,
+        reducedMotion: partial.reducedMotion ?? prev.reducedMotion ?? false,
         sleep: { ...prev.sleep, ...(partial.sleep ?? {}) },
         audio: { ...prev.audio, ...(partial.audio ?? {}) },
         notifications: { ...prev.notifications, ...(partial.notifications ?? {}) },
@@ -657,6 +670,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     signInGoogle,
     signOutGoogle,
     speak,
+    speakingText,
     triggerSfx,
   };
 

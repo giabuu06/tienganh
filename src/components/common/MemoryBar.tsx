@@ -37,9 +37,13 @@ export function MemoryBar({ health, isNew = false, compact = false }: MemoryBarP
       <HeartPulse
         className={`h-3.5 w-3.5 shrink-0 ${textColor} ${isCritical ? 'animate-pulse' : ''}`}
       />
-      <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+      <div
+        className={`h-2 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800 ${
+          isCritical ? 'animate-danger-ring' : ''
+        }`}
+      >
         <div
-          className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+          className={`h-full rounded-full transition-all duration-500 animate-shimmer ${barColor}`}
           style={{ width: `${Math.max(4, Math.min(100, health))}%` }}
         />
       </div>

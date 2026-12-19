@@ -55,12 +55,13 @@ export function SmartFlashcard({ card, onRate }: SmartFlashcardProps) {
       <div className="perspective-1200">
         <div
           onClick={handleFlip}
-          className={`transform-style-3d relative min-h-[340px] w-full cursor-pointer transition-transform duration-500 ${
+          className={`transform-style-3d card-flip-spring relative min-h-[340px] w-full cursor-pointer hover:-translate-y-0.5 ${
             flipped ? 'rotate-y-180' : ''
           }`}
         >
           {/* Front */}
-          <div className="backface-hidden absolute inset-0 flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-6 shadow-xl md:p-8 dark:border-slate-800 dark:bg-slate-900">
+          <div className="backface-hidden absolute inset-0 flex flex-col justify-between overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xl md:p-8 dark:border-slate-800 dark:bg-slate-900">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-indigo-50/70 to-transparent dark:from-indigo-950/30" />
             <div className="flex items-center justify-between">
               <LevelBadge level={card.masteryLevel} />
               <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">

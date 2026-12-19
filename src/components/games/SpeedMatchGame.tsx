@@ -42,6 +42,7 @@ export function SpeedMatchGame({ primaryCards, distractors, onComplete }: SpeedM
   const [selectedLeft, setSelectedLeft] = useState<string | null>(null);
   const [selectedRight, setSelectedRight] = useState<string | null>(null);
   const [matchedIds, setMatchedIds] = useState<Set<string>>(new Set());
+  const [justMatchedId, setJustMatchedId] = useState<string | null>(null);
   const [mistakesByCard, setMistakesByCard] = useState<Record<string, number>>({});
   const [shakePair, setShakePair] = useState<[string, string] | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -64,6 +65,10 @@ export function SpeedMatchGame({ primaryCards, distractors, onComplete }: SpeedM
       const nextMatched = new Set(matchedIds);
       nextMatched.add(leftId);
       setMatchedIds(nextMatched);
+      setJustMatchedId(leftId);
+      setTimeout(() => {
+        setJustMatchedId((curr) => (curr === leftId ? null : curr));
+      }, 450);
       setSelectedLeft(null);
       setSelectedRight(null);
 
@@ -177,6 +182,7 @@ export function SpeedMatchGame({ primaryCards, distractors, onComplete }: SpeedM
         <div className="space-y-2.5">
           {leftItems.map((item) => {
             const isMatched = matchedIds.has(item.id);
+            const isJustMatched = justMatchedId === item.id;
             const isSelected = selectedLeft === item.id;
             const isShaking = shakePair && shakePair[0] === item.id;
             return (
@@ -187,7 +193,9 @@ export function SpeedMatchGame({ primaryCards, distractors, onComplete }: SpeedM
                 className={`w-full rounded-2xl border px-4 py-3.5 text-left transition ${
                   isShaking ? 'animate-shake border-rose-500 bg-rose-50 dark:bg-rose-950/50' : ''
                 } ${
-                  isMatched
+                  isJustMatched
+                    ? 'animate-pop border-emerald-400 bg-emerald-100 text-emerald-800 shadow-lg shadow-emerald-500/25 ring-2 ring-emerald-400/60 dark:border-emerald-500 dark:bg-emerald-900/60 dark:text-emerald-100'
+                    : isMatched
                     ? 'border-emerald-200 bg-emerald-50/70 text-emerald-700 opacity-55 dark:border-emerald-900 dark:bg-emerald-950/30'
                     : isSelected
                     ? 'border-indigo-600 bg-indigo-600 text-white shadow-md'
@@ -207,6 +215,7 @@ export function SpeedMatchGame({ primaryCards, distractors, onComplete }: SpeedM
         <div className="space-y-2.5">
           {rightItems.map((item) => {
             const isMatched = matchedIds.has(item.id);
+            const isJustMatched = justMatchedId === item.id;
             const isSelected = selectedRight === item.id;
             const isShaking = shakePair && shakePair[1] === item.id;
             const rightLabel =
@@ -222,7 +231,9 @@ export function SpeedMatchGame({ primaryCards, distractors, onComplete }: SpeedM
                 className={`w-full rounded-2xl border px-4 py-3.5 text-left transition ${
                   isShaking ? 'animate-shake border-rose-500 bg-rose-50 dark:bg-rose-950/50' : ''
                 } ${
-                  isMatched
+                  isJustMatched
+                    ? 'animate-pop border-emerald-400 bg-emerald-100 text-emerald-800 shadow-lg shadow-emerald-500/25 ring-2 ring-emerald-400/60 dark:border-emerald-500 dark:bg-emerald-900/60 dark:text-emerald-100'
+                    : isMatched
                     ? 'border-emerald-200 bg-emerald-50/70 text-emerald-700 opacity-55 dark:border-emerald-900 dark:bg-emerald-950/30'
                     : isSelected
                     ? 'border-indigo-600 bg-indigo-600 text-white shadow-md'

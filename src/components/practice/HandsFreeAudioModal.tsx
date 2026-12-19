@@ -152,7 +152,19 @@ export function HandsFreeAudioModal({ onClose }: { onClose: () => void }) {
             </p>
             <p className="mt-4 text-base font-bold text-cyan-300">{current.meaningVi}</p>
             <p className="mt-2 text-xs text-slate-400">“{current.exampleEn}”</p>
-            <p className="mt-4 text-[11px] font-semibold text-indigo-400">{stepLabel}</p>
+            <div className="mt-4 flex flex-col items-center gap-2">
+              {playing && (
+                <div className="flex h-6 items-end justify-center gap-1.5" aria-hidden="true">
+                  <span className="eq-bar-1 h-full w-1 rounded-full bg-cyan-400" />
+                  <span className="eq-bar-2 h-full w-1 rounded-full bg-indigo-400" />
+                  <span className="eq-bar-3 h-full w-1 rounded-full bg-cyan-300" />
+                  <span className="eq-bar-4 h-full w-1 rounded-full bg-indigo-300" />
+                  <span className="eq-bar-2 h-full w-1 rounded-full bg-cyan-400" />
+                  <span className="eq-bar-1 h-full w-1 rounded-full bg-violet-400" />
+                </div>
+              )}
+              <p className="text-[11px] font-semibold text-indigo-400">{stepLabel}</p>
+            </div>
           </div>
         ) : (
           <p className="mt-6 text-center text-sm text-slate-400">Chưa có từ vựng để phát.</p>

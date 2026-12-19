@@ -26,6 +26,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   geminiApiKey: '',
   theme: 'light',
   dailyGoal: 20,
+  reducedMotion: false,
   sleep: DEFAULT_SLEEP_CONFIG,
   audio: {
     accent: 'en-US',
@@ -97,6 +98,7 @@ export async function loadLocalState(): Promise<{
       ...DEFAULT_SETTINGS,
       ...savedSettings,
       dailyGoal: savedSettings?.dailyGoal ?? DEFAULT_SETTINGS.dailyGoal,
+      reducedMotion: savedSettings?.reducedMotion ?? false,
       sleep: { ...DEFAULT_SETTINGS.sleep, ...(savedSettings?.sleep ?? {}) },
       audio: { ...DEFAULT_SETTINGS.audio, ...(savedSettings?.audio ?? {}) },
       notifications: {

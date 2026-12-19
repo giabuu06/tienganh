@@ -8,6 +8,7 @@ import {
   KeyRound,
   LogOut,
   Moon,
+  SlidersHorizontal,
   Sparkles,
   Target,
   Upload,
@@ -185,6 +186,30 @@ export function SettingsView() {
               </button>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* Reduced Motion Accessibility */}
+      <section className="rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <SlidersHorizontal className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+            <div>
+              <h3 className="text-base font-bold">Giảm hiệu ứng chuyển động (Reduced Motion)</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Tắt hiệu ứng pháo giấy, lắc, shimmer và chuyển động nền để tiết kiệm pin hoặc dịu mắt hơn.
+              </p>
+            </div>
+          </div>
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold shrink-0">
+            <input
+              type="checkbox"
+              checked={Boolean(settings.reducedMotion)}
+              onChange={(e) => updateSettings({ reducedMotion: e.target.checked })}
+              className="h-4 w-4 rounded text-indigo-600"
+            />
+            {settings.reducedMotion ? 'Đang bật' : 'Tắt'}
+          </label>
         </div>
       </section>
 

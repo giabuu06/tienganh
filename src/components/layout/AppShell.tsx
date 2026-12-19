@@ -43,9 +43,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#090d16] dark:text-slate-100">
+    <div className="vp-ambient-bg min-h-screen text-slate-900 dark:text-slate-100">
       {/* Desktop Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200/80 bg-white/90 px-4 py-5 backdrop-blur md:flex dark:border-slate-800 dark:bg-slate-950/90">
+      <aside className="vp-glass fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200/70 px-4 py-5 md:flex dark:border-slate-800/80">
         <div className="flex items-center gap-3 px-2">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-cyan-500 text-white shadow-md shadow-indigo-500/25">
             <Activity className="h-5 w-5" />
@@ -73,10 +73,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-all duration-200 active:scale-[0.98] ${
                   active
-                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/25'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-white'
+                    ? 'bg-gradient-to-r from-indigo-600 to-indigo-500 text-white shadow-md shadow-indigo-500/25'
+                    : 'text-slate-600 hover:translate-x-0.5 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-900/70 dark:hover:text-white'
                 }`}
               >
                 <span className="flex items-center gap-3">
@@ -132,7 +132,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content Area */}
       <div className="flex min-h-screen flex-col md:pl-64">
         {/* Top Header */}
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200/80 bg-white/85 px-4 py-3 backdrop-blur md:px-8 dark:border-slate-800 dark:bg-slate-950/85">
+        <header className="vp-glass sticky top-0 z-20 flex items-center justify-between border-b border-slate-200/70 px-4 py-3 md:px-8 dark:border-slate-800/80">
           <div className="flex items-center gap-2.5 md:hidden">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-cyan-500 text-white">
               <Activity className="h-4 w-4" />
@@ -146,7 +146,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="flex items-center gap-2.5">
             <div
-              className="flex items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-xs font-bold text-orange-700 dark:border-orange-900/50 dark:bg-orange-950/50 dark:text-orange-300"
+              className="flex cursor-default items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50/90 px-3 py-1 text-xs font-bold text-orange-700 transition hover:scale-105 hover:shadow-sm active:scale-95 dark:border-orange-900/50 dark:bg-orange-950/50 dark:text-orange-300"
               title="Chuỗi ngày học liên tiếp"
             >
               <Flame className="h-3.5 w-3.5 fill-orange-500 text-orange-500" />
@@ -154,7 +154,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
 
             <div
-              className="flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 dark:border-indigo-900/50 dark:bg-indigo-950/50 dark:text-indigo-300"
+              className="flex cursor-default items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50/90 px-3 py-1 text-xs font-bold text-indigo-700 transition hover:scale-105 hover:shadow-sm active:scale-95 dark:border-indigo-900/50 dark:bg-indigo-950/50 dark:text-indigo-300"
               title="Tổng điểm kinh nghiệm"
             >
               <Sparkles className="h-3.5 w-3.5 text-indigo-500" />
@@ -163,7 +163,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <button
               onClick={toggleTheme}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-slate-600 transition hover:scale-105 hover:bg-slate-100 active:scale-95 dark:border-slate-700 dark:bg-slate-800/90 dark:text-slate-300 dark:hover:bg-slate-700"
               title="Đổi giao diện Sáng / Tối"
             >
               {settings.theme === 'dark' ? (
@@ -181,7 +181,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white/95 px-2 py-2 backdrop-blur md:hidden dark:border-slate-800 dark:bg-slate-950/95">
+      <nav className="vp-glass fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-slate-200/70 px-2 py-2 md:hidden dark:border-slate-800/80">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;

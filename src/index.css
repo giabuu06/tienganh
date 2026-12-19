@@ -68,3 +68,262 @@
 .animate-chest {
   animation: chestWiggle 0.9s ease-in-out infinite;
 }
+
+/* ==================== Living UI & 60fps Spring Animations ==================== */
+
+.vp-ambient-bg {
+  background-color: #f8fafc;
+  background-image:
+    radial-gradient(ellipse 65% 50% at 8% 0%, rgba(99, 102, 241, 0.14), transparent 60%),
+    radial-gradient(ellipse 55% 45% at 92% 8%, rgba(6, 182, 212, 0.12), transparent 58%),
+    radial-gradient(ellipse 50% 45% at 50% 100%, rgba(139, 92, 246, 0.09), transparent 60%);
+  background-attachment: fixed;
+}
+
+.dark .vp-ambient-bg {
+  background-color: #090d16;
+  background-image:
+    radial-gradient(ellipse 65% 50% at 8% 0%, rgba(79, 70, 229, 0.22), transparent 60%),
+    radial-gradient(ellipse 55% 45% at 92% 8%, rgba(8, 145, 178, 0.18), transparent 58%),
+    radial-gradient(ellipse 50% 45% at 50% 100%, rgba(109, 40, 217, 0.14), transparent 60%);
+  background-attachment: fixed;
+}
+
+.vp-glass {
+  background-color: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.dark .vp-glass {
+  background-color: rgba(15, 23, 42, 0.74);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.card-flip-spring {
+  transition: transform 0.58s cubic-bezier(0.22, 1.28, 0.36, 1);
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.stagger-1 { animation-delay: 45ms; }
+.stagger-2 { animation-delay: 90ms; }
+.stagger-3 { animation-delay: 135ms; }
+.stagger-4 { animation-delay: 180ms; }
+.stagger-5 { animation-delay: 225ms; }
+.stagger-6 { animation-delay: 270ms; }
+
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-card-in {
+  animation: cardIn 0.38s cubic-bezier(0.22, 1.24, 0.36, 1) both;
+}
+
+@keyframes floatXp {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.8);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -10px) scale(1.12);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -34px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -52px) scale(0.95);
+  }
+}
+
+.animate-float-xp {
+  animation: floatXp 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes shimmerSweep {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(220%); }
+}
+
+.animate-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.animate-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.42) 50%,
+    transparent 100%
+  );
+  animation: shimmerSweep 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes popSpring {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.09); }
+  70% { transform: scale(0.97); }
+  100% { transform: scale(1); }
+}
+
+.animate-pop {
+  animation: popSpring 0.36s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+@keyframes eqBounce {
+  0%, 100% { transform: scaleY(0.32); }
+  50% { transform: scaleY(1); }
+}
+
+.eq-bar-1,
+.eq-bar-2,
+.eq-bar-3,
+.eq-bar-4 {
+  transform-origin: bottom center;
+  animation: eqBounce 0.72s ease-in-out infinite;
+}
+
+.eq-bar-1 { animation-duration: 0.62s; animation-delay: 0ms; }
+.eq-bar-2 { animation-duration: 0.78s; animation-delay: 140ms; }
+.eq-bar-3 { animation-duration: 0.56s; animation-delay: 260ms; }
+.eq-bar-4 { animation-duration: 0.74s; animation-delay: 90ms; }
+
+@keyframes mascotBob {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-5px) rotate(1.5deg); }
+}
+
+.animate-mascot-bob {
+  animation: mascotBob 2.8s ease-in-out infinite;
+}
+
+@keyframes mascotBlink {
+  0%, 46%, 50%, 100% { transform: scaleY(1); }
+  48% { transform: scaleY(0.12); }
+}
+
+.animate-mascot-blink {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: mascotBlink 4.2s ease-in-out infinite;
+}
+
+@keyframes zzzFloat {
+  0% {
+    opacity: 0;
+    transform: translate(0, 4px) scale(0.75);
+  }
+  30% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(8px, -14px) scale(1.1);
+  }
+}
+
+.animate-zzz {
+  animation: zzzFloat 2.4s ease-in-out infinite;
+}
+
+@keyframes spinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.animate-spin-slow {
+  animation: spinSlow 14s linear infinite;
+}
+
+@keyframes dangerPulseRing {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.32); }
+  50% { box-shadow: 0 0 0 5px rgba(244, 63, 94, 0); }
+}
+
+.animate-danger-ring {
+  animation: dangerPulseRing 2s ease-in-out infinite;
+}
+
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-card-in,
+  .animate-float,
+  .animate-float-xp,
+  .animate-chest,
+  .animate-pop,
+  .animate-shake,
+  .animate-mascot-bob,
+  .animate-mascot-blink,
+  .animate-zzz,
+  .animate-spin-slow,
+  .animate-danger-ring,
+  .eq-bar-1,
+  .eq-bar-2,
+  .eq-bar-3,
+  .eq-bar-4,
+  .animate-shimmer::after {
+    animation: none !important;
+  }
+  .card-flip-spring {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+html.reduced-motion .animate-fade-up,
+html.reduced-motion .animate-card-in,
+html.reduced-motion .animate-float,
+html.reduced-motion .animate-float-xp,
+html.reduced-motion .animate-chest,
+html.reduced-motion .animate-pop,
+html.reduced-motion .animate-shake,
+html.reduced-motion .animate-mascot-bob,
+html.reduced-motion .animate-mascot-blink,
+html.reduced-motion .animate-zzz,
+html.reduced-motion .animate-spin-slow,
+html.reduced-motion .animate-danger-ring,
+html.reduced-motion .eq-bar-1,
+html.reduced-motion .eq-bar-2,
+html.reduced-motion .eq-bar-3,
+html.reduced-motion .eq-bar-4,
+html.reduced-motion .animate-shimmer::after {
+  animation: none !important;
+}
+
+html.reduced-motion .card-flip-spring {
+  transition-duration: 0.01ms !important;
+}
+
+html.reduced-motion * {
+  scroll-behavior: auto !important;
+}

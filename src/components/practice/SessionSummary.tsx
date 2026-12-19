@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Award, CheckCircle2, Gift, Sparkles, TrendingUp } from 'lucide-react';
+import { Award, Gift, Sparkles, TrendingUp } from 'lucide-react';
 import type { ChestReward, SessionCardOutcome } from '../../types/vocab';
 import { useApp } from '../../context/AppContext';
 import { rollChestReward } from '../../engine/gamification';
+import { ConfettiBurst } from '../common/ConfettiBurst';
+import { StudyMascot } from '../common/StudyMascot';
 
 interface SessionSummaryProps {
   outcomes: SessionCardOutcome[];
@@ -22,6 +24,7 @@ export function SessionSummary({
   const { claimChestReward, triggerSfx } = useApp();
   const [chestState, setChestState] = useState<'closed' | 'opened'>('closed');
   const [reward, setReward] = useState<ChestReward | null>(null);
+  const [confettiKey, setConfettiKey] = useState(1);
 
   const correctCount = outcomes.filter((o) => o.rating >= 2).length;
   const leveledUp = outcomes.filter((o) => o.nextLevel > o.prevLevel);
@@ -30,6 +33,7 @@ export function SessionSummary({
   const handleOpenChest = async () => {
     if (chestState === 'opened') return;
     triggerSfx('chest');
+    setConfettiKey(Date.now());
     const rolled = rollChestReward();
     setReward(rolled);
     setChestState('opened');
@@ -38,9 +42,10 @@ export function SessionSummary({
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <div className="rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-xl md:p-8 dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
-          <CheckCircle2 className="h-9 w-9" />
+      <ConfettiBurst triggerKey={confettiKey} intensity="celebration" />
+      <div className="animate-card-in rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-xl md:p-8 dark:border-slate-800 dark:bg-slate-900">
+        <div className="mx-auto flex justify-center">
+          <StudyMascot mood="celebrate" size={76} />
         </div>
         <h2 className="mt-4 text-2xl font-extrabold">Hoàn thành phiên ôn tập!</h2>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -73,12 +78,21 @@ export function SessionSummary({
         <div className="mt-6 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50 p-5 dark:border-amber-900/60 dark:from-amber-950/40 dark:to-orange-950/30">
           {chestState === 'closed' ? (
             <div className="flex flex-col items-center gap-3">
-              <button
-                onClick={handleOpenChest}
-                className="animate-chest flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-lg shadow-amber-500/30"
-              >
-                <Gift className="h-8 w-8" />
-              </button>
+              <div className="relative flex h-24 w-24 items-center justify-center">
+                <div
+                  className="animate-spin-slow absolute inset-0 rounded-full opacity-70"
+                  style={{
+                    background:
+                      'conic-gradient(from 0deg, rgba(251,191,36,0.55), transparent 28%, rgba(249,115,22,0.45) 55%, transparent 80%, rgba(251,191,36,0.55))',
+                  }}
+                />
+                <button
+                  onClick={handleOpenChest}
+                  className="animate-chest relative z-10 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-lg shadow-amber-500/30"
+                >
+                  <Gift className="h-8 w-8" />
+                </button>
+              </div>
               <div>
                 <p className="text-sm font-extrabold text-amber-950 dark:text-amber-100">
                   Rương Phần Thưởng Biến Thiên đã sẵn sàng!

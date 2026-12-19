@@ -98,6 +98,7 @@ export interface AppSettings {
   geminiApiKey: string;
   theme: 'light' | 'dark';
   dailyGoal: number;
+  reducedMotion: boolean;
   sleep: SleepConfig;
   audio: AudioSettings;
   notifications: NotificationSettings;
