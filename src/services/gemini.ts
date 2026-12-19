@@ -7,9 +7,66 @@ import type {
 } from '../types/vocab';
 import { createInitialSRS } from '../engine/srs';
 
-const MODEL_PACKAGER = 'gemini-4-hydrogen';
-const MODEL_EXTRACTOR = 'gemini-3.5-flash-lite';
-const MODEL_TTS = 'gemini-3.8-flash-tts';
+const PACKAGER_MODELS = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] as const;
+const EXTRACTOR_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-4-hydrogen'] as const;
+const TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'] as const;
+
+const TRANSIENT_STATUS_CODES = new Set([503, 429, 500, 502, 504]);
+const TRANSIENT_ERROR_PATTERN =
+  /\b(503|429|500|502|504)\b|high demand|overloaded|unavailable|resource_exhausted|resource exhausted|rate limit|temporarily|try again/i;
+
+export function isTransientCapacityError(err: unknown): boolean {
+  if (!err) return false;
+  if (typeof err === 'object') {
+    const rec = err as { status?: unknown; code?: unknown; message?: unknown };
+    if (typeof rec.status === 'number' && TRANSIENT_STATUS_CODES.has(rec.status)) {
+      return true;
+    }
+    if (typeof rec.code === 'number' && TRANSIENT_STATUS_CODES.has(rec.code)) {
+      return true;
+    }
+    if (typeof rec.message === 'string' && TRANSIENT_ERROR_PATTERN.test(rec.message)) {
+      return true;
+    }
+  }
+  const text = err instanceof Error ? err.message : String(err);
+  return TRANSIENT_ERROR_PATTERN.test(text);
+}
+
+export async function runWithModelFallback<T>(
+  models: readonly string[],
+  invoke: (model: string) => Promise<T>,
+  options: { retryDelayMs?: number } = {}
+): Promise<T> {
+  const retryDelayMs = options.retryDelayMs ?? 800;
+  let lastTransientError: unknown = null;
+
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    const maxAttempts = i === 0 ? 2 : 1;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        return await invoke(model);
+      } catch (err) {
+        if (!isTransientCapacityError(err)) {
+          throw err;
+        }
+        lastTransientError = err;
+        if (attempt === 0 && maxAttempts > 1 && retryDelayMs > 0) {
+          await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+        }
+      }
+    }
+  }
+
+  if (lastTransientError) {
+    throw new Error(
+      'Máy chủ Gemini đang quá tải tạm thời (503/429) trên cả model chính và model dự phòng. Bạn vui lòng chờ 15–30 giây rồi thử lại nhé.'
+    );
+  }
+  throw new Error('Không có model Gemini khả dụng để xử lý yêu cầu.');
+}
 
 export interface ExtractedWordCandidate {
   word: string;
@@ -89,11 +146,13 @@ function parseJsonSafe<T>(text: string | null | undefined): T {
 
 export async function testGeminiConnection(apiKey: string): Promise<string> {
   const ai = createClient(apiKey);
-  const res = await ai.interactions.create({
-    model: MODEL_EXTRACTOR,
-    input: 'Reply with OK',
-    store: false,
-  });
+  const res = await runWithModelFallback(EXTRACTOR_MODELS, (model) =>
+    ai.interactions.create({
+      model,
+      input: 'Reply with OK',
+      store: false,
+    })
+  );
   return res.output_text?.trim() || 'OK';
 }
 
@@ -106,39 +165,41 @@ export async function extractWordsFromText(params: {
   const ai = createClient(params.apiKey);
   const limit = params.maxWords ?? 15;
 
-  const response = await ai.interactions.create({
-    model: MODEL_EXTRACTOR,
-    system_instruction:
-      'Bạn là chuyên gia biên soạn từ vựng tiếng Anh cho người Việt. Hãy lọc ra các từ vựng hoặc cụm từ thực sự đáng học nhất từ đoạn văn bản đầu vào (bỏ qua từ quá cơ bản như the, is, and, good, make trừ khi nằm trong cụm thành ngữ đắt giá). Đưa từ về dạng nguyên thể (lemma) chuẩn.',
-    input: `Ngữ cảnh học: ${contextInstruction(params.context)}.\nHãy chọn tối đa ${limit} từ/cụm từ đáng học nhất từ văn bản sau:\n\n${params.text.slice(0, 8000)}`,
-    store: false,
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema: {
-        type: 'object',
-        properties: {
-          candidates: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                word: { type: 'string' },
-                pos: {
-                  type: 'string',
-                  enum: ['noun', 'verb', 'adj', 'adv', 'phrase', 'prep', 'conj', 'other'],
+  const response = await runWithModelFallback(EXTRACTOR_MODELS, (model) =>
+    ai.interactions.create({
+      model,
+      system_instruction:
+        'Bạn là chuyên gia biên soạn từ vựng tiếng Anh cho người Việt. Hãy lọc ra các từ vựng hoặc cụm từ thực sự đáng học nhất từ đoạn văn bản đầu vào (bỏ qua từ quá cơ bản như the, is, and, good, make trừ khi nằm trong cụm thành ngữ đắt giá). Đưa từ về dạng nguyên thể (lemma) chuẩn.',
+      input: `Ngữ cảnh học: ${contextInstruction(params.context)}.\nHãy chọn tối đa ${limit} từ/cụm từ đáng học nhất từ văn bản sau:\n\n${params.text.slice(0, 8000)}`,
+      store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            candidates: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  word: { type: 'string' },
+                  pos: {
+                    type: 'string',
+                    enum: ['noun', 'verb', 'adj', 'adv', 'phrase', 'prep', 'conj', 'other'],
+                  },
+                  reasonVi: { type: 'string' },
+                  levelTag: { type: 'string' },
                 },
-                reasonVi: { type: 'string' },
-                levelTag: { type: 'string' },
+                required: ['word', 'pos', 'reasonVi', 'levelTag'],
               },
-              required: ['word', 'pos', 'reasonVi', 'levelTag'],
             },
           },
+          required: ['candidates'],
         },
-        required: ['candidates'],
       },
-    },
-  });
+    })
+  );
 
   const parsed = parseJsonSafe<{ candidates: ExtractedWordCandidate[] }>(response.output_text);
   return parsed.candidates ?? [];
@@ -154,9 +215,10 @@ export async function packageVocabBatch(params: {
   const wordList = params.words.map((w) => w.trim()).filter(Boolean);
   if (wordList.length === 0) return [];
 
-  const response = await ai.interactions.create({
-    model: MODEL_PACKAGER,
-    system_instruction: `Bạn là AI đóng gói thẻ từ vựng tiếng Anh chuyên sâu cho người Việt.
+  const response = await runWithModelFallback(PACKAGER_MODELS, (model) =>
+    ai.interactions.create({
+      model,
+      system_instruction: `Bạn là AI đóng gói thẻ từ vựng tiếng Anh chuyên sâu cho người Việt.
 Với mỗi từ được giao:
 1. Nghĩa tiếng Việt sát ngữ cảnh (${contextInstruction(params.context)}).
 2. Phiên âm IPA chuẩn Anh-Mỹ (ipaUS) và Anh-Anh (ipaUK).
@@ -165,76 +227,77 @@ Với mỗi từ được giao:
 5. Mẹo ghi nhớ (Mnemonic): tách tiền tố/gốc từ/hậu tố nếu có (roots) + câu chuyện liên tưởng hoặc hình ảnh hài hước dễ nhớ (story).
 6. 2–3 từ đồng nghĩa (synonyms) và 1–2 từ dễ nhầm mặt chữ/nghĩa (confusables) để phục vụ thuật toán học xen kẽ.
 7. Đúng 2 câu Cloze Deletion hoàn toàn mới (dùng ký hiệu ___ cho chỗ trống, và trường answer là dạng từ chia đúng ngữ pháp trong câu đó, ví dụ số nhiều hoặc quá khứ).`,
-    input: `Đóng gói danh sách từ sau thành thẻ từ vựng JSON: ${JSON.stringify(wordList)}`,
-    store: false,
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema: {
-        type: 'object',
-        properties: {
-          cards: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                word: { type: 'string' },
-                ipaUS: { type: 'string' },
-                ipaUK: { type: 'string' },
-                pos: {
-                  type: 'string',
-                  enum: ['noun', 'verb', 'adj', 'adv', 'phrase', 'prep', 'conj', 'other'],
-                },
-                meaningVi: { type: 'string' },
-                definitionEn: { type: 'string' },
-                collocations: { type: 'array', items: { type: 'string' } },
-                exampleEn: { type: 'string' },
-                exampleVi: { type: 'string' },
-                mnemonic: {
-                  type: 'object',
-                  properties: {
-                    roots: { type: 'string' },
-                    story: { type: 'string' },
+      input: `Đóng gói danh sách từ sau thành thẻ từ vựng JSON: ${JSON.stringify(wordList)}`,
+      store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            cards: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  word: { type: 'string' },
+                  ipaUS: { type: 'string' },
+                  ipaUK: { type: 'string' },
+                  pos: {
+                    type: 'string',
+                    enum: ['noun', 'verb', 'adj', 'adv', 'phrase', 'prep', 'conj', 'other'],
                   },
-                  required: ['roots', 'story'],
-                },
-                synonyms: { type: 'array', items: { type: 'string' } },
-                confusables: { type: 'array', items: { type: 'string' } },
-                clozeSentences: {
-                  type: 'array',
-                  items: {
+                  meaningVi: { type: 'string' },
+                  definitionEn: { type: 'string' },
+                  collocations: { type: 'array', items: { type: 'string' } },
+                  exampleEn: { type: 'string' },
+                  exampleVi: { type: 'string' },
+                  mnemonic: {
                     type: 'object',
                     properties: {
-                      sentence: { type: 'string' },
-                      answer: { type: 'string' },
-                      hint: { type: 'string' },
+                      roots: { type: 'string' },
+                      story: { type: 'string' },
                     },
-                    required: ['sentence', 'answer'],
+                    required: ['roots', 'story'],
+                  },
+                  synonyms: { type: 'array', items: { type: 'string' } },
+                  confusables: { type: 'array', items: { type: 'string' } },
+                  clozeSentences: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        sentence: { type: 'string' },
+                        answer: { type: 'string' },
+                        hint: { type: 'string' },
+                      },
+                      required: ['sentence', 'answer'],
+                    },
                   },
                 },
+                required: [
+                  'word',
+                  'ipaUS',
+                  'ipaUK',
+                  'pos',
+                  'meaningVi',
+                  'definitionEn',
+                  'collocations',
+                  'exampleEn',
+                  'exampleVi',
+                  'mnemonic',
+                  'synonyms',
+                  'confusables',
+                  'clozeSentences',
+                ],
               },
-              required: [
-                'word',
-                'ipaUS',
-                'ipaUK',
-                'pos',
-                'meaningVi',
-                'definitionEn',
-                'collocations',
-                'exampleEn',
-                'exampleVi',
-                'mnemonic',
-                'synonyms',
-                'confusables',
-                'clozeSentences',
-              ],
             },
           },
+          required: ['cards'],
         },
-        required: ['cards'],
       },
-    },
-  });
+    })
+  );
 
   const parsed = parseJsonSafe<{ cards: PackagedWordDraft[] }>(response.output_text);
   const now = Date.now();
@@ -274,26 +337,28 @@ export async function generateExtraCloze(params: {
   apiKey?: string;
 }): Promise<ClozeItem> {
   const ai = createClient(params.apiKey);
-  const response = await ai.interactions.create({
-    model: MODEL_PACKAGER,
-    system_instruction:
-      'Tạo đúng 1 câu điền khuyết (Cloze) hoàn toàn mới bằng tiếng Anh cho từ mục tiêu. Dùng ___ cho vị trí cần điền và cung cấp đáp án chia đúng thì/số nhiều.',
-    input: `Từ mục tiêu: "${params.card.word}" (${params.card.pos} - ${params.card.meaningVi}). Ngữ cảnh: ${contextInstruction(params.card.context)}.`,
-    store: false,
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema: {
-        type: 'object',
-        properties: {
-          sentence: { type: 'string' },
-          answer: { type: 'string' },
-          hint: { type: 'string' },
+  const response = await runWithModelFallback(PACKAGER_MODELS, (model) =>
+    ai.interactions.create({
+      model,
+      system_instruction:
+        'Tạo đúng 1 câu điền khuyết (Cloze) hoàn toàn mới bằng tiếng Anh cho từ mục tiêu. Dùng ___ cho vị trí cần điền và cung cấp đáp án chia đúng thì/số nhiều.',
+      input: `Từ mục tiêu: "${params.card.word}" (${params.card.pos} - ${params.card.meaningVi}). Ngữ cảnh: ${contextInstruction(params.card.context)}.`,
+      store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            sentence: { type: 'string' },
+            answer: { type: 'string' },
+            hint: { type: 'string' },
+          },
+          required: ['sentence', 'answer'],
         },
-        required: ['sentence', 'answer'],
       },
-    },
-  });
+    })
+  );
 
   const parsed = parseJsonSafe<{ sentence: string; answer: string; hint?: string }>(
     response.output_text
@@ -333,28 +398,30 @@ export async function gradeUserSentence(params: {
   }
 
   const ai = new GoogleGenAI({ apiKey: key });
-  const response = await ai.interactions.create({
-    model: MODEL_PACKAGER,
-    system_instruction:
-      'Bạn là giám khảo IELTS & giáo viên tiếng Anh chấm câu tự đặt của học viên Việt Nam. Hãy chấm điểm 0–100 dựa trên: (1) dùng đúng từ mục tiêu về ngữ nghĩa và từ loại, (2) ngữ pháp chuẩn, (3) tự nhiên. Giải thích ngắn gọn, dễ hiểu bằng tiếng Việt.',
-    input: `Từ mục tiêu: "${params.word}" (${params.pos} — ${params.meaningVi}).\nCâu học viên đặt: "${params.userSentence}"`,
-    store: false,
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema: {
-        type: 'object',
-        properties: {
-          score: { type: 'number' },
-          isNatural: { type: 'boolean' },
-          correctedSentence: { type: 'string' },
-          feedbackVi: { type: 'string' },
-          grammarNotes: { type: 'array', items: { type: 'string' } },
+  const response = await runWithModelFallback(PACKAGER_MODELS, (model) =>
+    ai.interactions.create({
+      model,
+      system_instruction:
+        'Bạn là giám khảo IELTS & giáo viên tiếng Anh chấm câu tự đặt của học viên Việt Nam. Hãy chấm điểm 0–100 dựa trên: (1) dùng đúng từ mục tiêu về ngữ nghĩa và từ loại, (2) ngữ pháp chuẩn, (3) tự nhiên. Giải thích ngắn gọn, dễ hiểu bằng tiếng Việt.',
+      input: `Từ mục tiêu: "${params.word}" (${params.pos} — ${params.meaningVi}).\nCâu học viên đặt: "${params.userSentence}"`,
+      store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            score: { type: 'number' },
+            isNatural: { type: 'boolean' },
+            correctedSentence: { type: 'string' },
+            feedbackVi: { type: 'string' },
+            grammarNotes: { type: 'array', items: { type: 'string' } },
+          },
+          required: ['score', 'isNatural', 'correctedSentence', 'feedbackVi', 'grammarNotes'],
         },
-        required: ['score', 'isNatural', 'correctedSentence', 'feedbackVi', 'grammarNotes'],
       },
-    },
-  });
+    })
+  );
 
   return parseJsonSafe<SentenceGradeResult>(response.output_text);
 }
@@ -394,40 +461,42 @@ export async function generateAIStory(params: {
     .map((c) => `${c.word} (${c.pos}: ${c.meaningVi})`)
     .join('; ');
 
-  const response = await ai.interactions.create({
-    model: MODEL_PACKAGER,
-    system_instruction:
-      'Bạn là nhà văn viết truyện ngắn song ngữ giúp học viên ghi nhớ từ vựng tiếng Anh. Hãy dệt tất cả các từ mục tiêu vào 1 đoạn truyện ngắn thú vị (90–130 từ tiếng Anh), in đậm các từ mục tiêu bằng dấu **word** trong storyEn, kèm bản dịch tiếng Việt tự nhiên (storyVi) và 1 câu hỏi trắc nghiệm đọc hiểu 4 lựa chọn.',
-    input: `Hãy dệt các từ sau thành 1 truyện ngắn: ${vocabBrief}`,
-    store: false,
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema: {
-        type: 'object',
-        properties: {
-          title: { type: 'string' },
-          storyEn: { type: 'string' },
-          storyVi: { type: 'string' },
-          usedWords: { type: 'array', items: { type: 'string' } },
-          question: { type: 'string' },
-          options: { type: 'array', items: { type: 'string' } },
-          correctIndex: { type: 'number' },
-          explanationVi: { type: 'string' },
+  const response = await runWithModelFallback(PACKAGER_MODELS, (model) =>
+    ai.interactions.create({
+      model,
+      system_instruction:
+        'Bạn là nhà văn viết truyện ngắn song ngữ giúp học viên ghi nhớ từ vựng tiếng Anh. Hãy dệt tất cả các từ mục tiêu vào 1 đoạn truyện ngắn thú vị (90–130 từ tiếng Anh), in đậm các từ mục tiêu bằng dấu **word** trong storyEn, kèm bản dịch tiếng Việt tự nhiên (storyVi) và 1 câu hỏi trắc nghiệm đọc hiểu 4 lựa chọn.',
+      input: `Hãy dệt các từ sau thành 1 truyện ngắn: ${vocabBrief}`,
+      store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            title: { type: 'string' },
+            storyEn: { type: 'string' },
+            storyVi: { type: 'string' },
+            usedWords: { type: 'array', items: { type: 'string' } },
+            question: { type: 'string' },
+            options: { type: 'array', items: { type: 'string' } },
+            correctIndex: { type: 'number' },
+            explanationVi: { type: 'string' },
+          },
+          required: [
+            'title',
+            'storyEn',
+            'storyVi',
+            'usedWords',
+            'question',
+            'options',
+            'correctIndex',
+            'explanationVi',
+          ],
         },
-        required: [
-          'title',
-          'storyEn',
-          'storyVi',
-          'usedWords',
-          'question',
-          'options',
-          'correctIndex',
-          'explanationVi',
-        ],
       },
-    },
-  });
+    })
+  );
 
   return parseJsonSafe<AIStoryResult>(response.output_text);
 }
@@ -442,49 +511,51 @@ export async function extractWordsFromImage(params: {
   const ai = createClient(params.apiKey);
   const limit = params.maxWords ?? 15;
 
-  const response = await ai.interactions.create({
-    model: MODEL_PACKAGER,
-    system_instruction:
-      'Bạn là chuyên gia biên soạn từ vựng tiếng Anh cho người Việt. Hãy đọc văn bản trong ảnh chụp (trang sách, bài báo, đề thi hoặc ghi chú) và lọc ra các từ/cụm từ tiếng Anh đáng học nhất (đưa về dạng nguyên thể chuẩn).',
-    input: [
-      {
+  const response = await runWithModelFallback(PACKAGER_MODELS, (model) =>
+    ai.interactions.create({
+      model,
+      system_instruction:
+        'Bạn là chuyên gia biên soạn từ vựng tiếng Anh cho người Việt. Hãy đọc văn bản trong ảnh chụp (trang sách, bài báo, đề thi hoặc ghi chú) và lọc ra các từ/cụm từ tiếng Anh đáng học nhất (đưa về dạng nguyên thể chuẩn).',
+      input: [
+        {
+          type: 'text',
+          text: `Ngữ cảnh học: ${contextInstruction(params.context)}. Hãy trích xuất và chọn tối đa ${limit} từ/cụm từ đáng học nhất trong ảnh này.`,
+        },
+        {
+          type: 'image',
+          data: params.base64Data,
+          mime_type: params.mimeType,
+        },
+      ],
+      store: false,
+      response_format: {
         type: 'text',
-        text: `Ngữ cảnh học: ${contextInstruction(params.context)}. Hãy trích xuất và chọn tối đa ${limit} từ/cụm từ đáng học nhất trong ảnh này.`,
-      },
-      {
-        type: 'image',
-        data: params.base64Data,
-        mime_type: params.mimeType,
-      },
-    ],
-    store: false,
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema: {
-        type: 'object',
-        properties: {
-          candidates: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                word: { type: 'string' },
-                pos: {
-                  type: 'string',
-                  enum: ['noun', 'verb', 'adj', 'adv', 'phrase', 'prep', 'conj', 'other'],
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            candidates: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  word: { type: 'string' },
+                  pos: {
+                    type: 'string',
+                    enum: ['noun', 'verb', 'adj', 'adv', 'phrase', 'prep', 'conj', 'other'],
+                  },
+                  reasonVi: { type: 'string' },
+                  levelTag: { type: 'string' },
                 },
-                reasonVi: { type: 'string' },
-                levelTag: { type: 'string' },
+                required: ['word', 'pos', 'reasonVi', 'levelTag'],
               },
-              required: ['word', 'pos', 'reasonVi', 'levelTag'],
             },
           },
+          required: ['candidates'],
         },
-        required: ['candidates'],
       },
-    },
-  });
+    })
+  );
 
   const parsed = parseJsonSafe<{ candidates: ExtractedWordCandidate[] }>(response.output_text);
   return parsed.candidates ?? [];
@@ -501,15 +572,17 @@ export async function synthesizeSpeechGemini(params: {
   const ai = new GoogleGenAI({ apiKey: key });
   const voice = params.accent === 'en-GB' ? 'algenib' : 'achernar';
 
-  const interaction = await ai.interactions.create({
-    model: MODEL_TTS,
-    input: params.text,
-    store: false,
-    response_modalities: ['audio'],
-    generation_config: {
-      speech_config: [{ voice, language: params.accent }],
-    },
-  });
+  const interaction = await runWithModelFallback(TTS_MODELS, (model) =>
+    ai.interactions.create({
+      model,
+      input: params.text,
+      store: false,
+      response_modalities: ['audio'],
+      generation_config: {
+        speech_config: [{ voice, language: params.accent }],
+      },
+    })
+  );
 
   if (interaction.output_audio?.data) {
     return {
@@ -547,25 +620,27 @@ export async function regenerateMnemonicForLeech(params: {
   }
 
   const ai = new GoogleGenAI({ apiKey: key });
-  const response = await ai.interactions.create({
-    model: MODEL_PACKAGER,
-    system_instruction:
-      'Học viên đã quên từ vựng này nhiều lần (Leech word). Hãy sáng tạo một mẹo ghi nhớ (Mnemonic) HOÀN TOÀN MỚI, cực kỳ hài hước, giàu hình ảnh hoặc liên tưởng âm thanh tiếng Việt sắc bén hơn để não nhớ ngay lập tức.',
-    input: `Từ: "${params.card.word}" (${params.card.pos}) — Nghĩa: "${params.card.meaningVi}".\nMẹo cũ chưa hiệu quả: "${params.card.mnemonic.story}"`,
-    store: false,
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema: {
-        type: 'object',
-        properties: {
-          roots: { type: 'string' },
-          story: { type: 'string' },
+  const response = await runWithModelFallback(PACKAGER_MODELS, (model) =>
+    ai.interactions.create({
+      model,
+      system_instruction:
+        'Học viên đã quên từ vựng này nhiều lần (Leech word). Hãy sáng tạo một mẹo ghi nhớ (Mnemonic) HOÀN TOÀN MỚI, cực kỳ hài hước, giàu hình ảnh hoặc liên tưởng âm thanh tiếng Việt sắc bén hơn để não nhớ ngay lập tức.',
+      input: `Từ: "${params.card.word}" (${params.card.pos}) — Nghĩa: "${params.card.meaningVi}".\nMẹo cũ chưa hiệu quả: "${params.card.mnemonic.story}"`,
+      store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            roots: { type: 'string' },
+            story: { type: 'string' },
+          },
+          required: ['roots', 'story'],
         },
-        required: ['roots', 'story'],
       },
-    },
-  });
+    })
+  );
 
   return parseJsonSafe<{ roots: string; story: string }>(response.output_text);
 }
